@@ -1,0 +1,174 @@
+import SwiftUI
+
+private struct RoundButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.title3)
+            .frame(width: 46, height: 46)
+            .background(.black.opacity(configuration.isPressed ? 0.6 : 0.32), in: Circle())
+            .overlay(Circle().stroke(.white.opacity(0.25)))
+    }
+}
+
+struct Header: View {
+    let savedOnly: Bool
+    let canBrowse: Bool
+    let showGallery: () -> Void
+    let select: (Bool) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ZStack {
+                Capsule().frame(width: 10, height: 22).rotationEffect(.degrees(-29)).offset(x: -8, y: -4)
+                Capsule().frame(width: 10, height: 20).rotationEffect(.degrees(30)).offset(x: 7, y: -7)
+                Capsule().frame(width: 10, height: 21).rotationEffect(.degrees(61)).offset(x: 6, y: 8)
+            }
+            .foregroundStyle(.yellow)
+            .frame(width: 46)
+            .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            ForEach([false, true], id: \.self) { saved in
+                Button { select(saved) } label: {
+                    Text(saved ? "Saved" : "Discover")
+                        .font(.headline)
+                        .foregroundStyle(.white.opacity(savedOnly == saved ? 1 : 0.8))
+                        .frame(minHeight: 46)
+                        .padding(.horizontal, 4)
+                        .overlay(alignment: .bottom) {
+                            if savedOnly == saved { Capsule().fill(.yellow).frame(width: 26, height: 3) }
+                        }
+                }
+                .accessibilityAddTraits(savedOnly == saved ? .isSelected : [])
+                .accessibilityIdentifier(saved ? "sesame.tabs.saved" : "sesame.tabs.discover")
+            }
+            Spacer(minLength: 0)
+            Button("Gallery", systemImage: "square.grid.2x2", action: showGallery)
+                .buttonStyle(RoundButton())
+                .labelStyle(.iconOnly)
+                .disabled(!canBrowse)
+                .accessibilityIdentifier("sesame.gallery.open")
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+        .shadow(radius: 4)
+    }
+}
+
+struct Caption: View {
+    let photo: Photo
+    let saved: Bool
+    @Binding var fit: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(photo.title).font(.title.bold())
+                    .accessibilityIdentifier("sesame.photo.title")
+                Label(photo.location, systemImage: "mappin.and.ellipse").labelStyle(.titleAndIcon).font(.subheadline)
+                    .accessibilityIdentifier("sesame.photo.location")
+            }
+            .shadow(radius: 4)
+            Spacer(minLength: 0)
+            Button(fit ? "Fill screen" : "Fit entire photo",
+                   systemImage: fit ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left") {
+                fit.toggle()
+            }
+            .accessibilityIdentifier("sesame.photo.fit")
+            Button(saved ? "Remove from Saved" : "Save photo", systemImage: saved ? "heart.fill" : "heart", action: toggle)
+                .foregroundStyle(saved ? .yellow : .white)
+                .accessibilityIdentifier("sesame.photo.save")
+        }
+        .buttonStyle(RoundButton())
+        .labelStyle(.iconOnly)
+    }
+}
+
+struct Filmstrip: View {
+    let photos: [Photo]
+    let active: String
+    let jump: (String) -> Void
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 5) {
+                    ForEach(photos) { photo in
+                        Button { jump(photo.id) } label: {
+                            Thumbnail(photo: photo)
+                                .frame(width: 40, height: 52)
+                                .clipShape(.rect(cornerRadius: 8))
+                                .opacity(active == photo.id ? 1 : 0.7)
+                                .padding(3)
+                                .overlay {
+                                    if active == photo.id {
+                                        RoundedRectangle(cornerRadius: 10).stroke(.white, lineWidth: 2)
+                                    }
+                                }
+                        }
+                        .accessibilityLabel(photo.title)
+                        .accessibilityIdentifier("sesame.strip.\(photo.id)")
+                        .accessibilityAddTraits(active == photo.id ? .isSelected : [])
+                        .id(photo.id)
+                    }
+                }.padding(2)
+            }
+            .scrollIndicators(.hidden)
+            .onChange(of: active, initial: true) { _, id in proxy.scrollTo(id, anchor: .center) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct Thumbnail: View {
+    let photo: Photo
+
+    var body: some View {
+        Color.gray.opacity(0.3).overlay {
+            AsyncImage(url: photo.previewURL) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                ProgressView()
+            }
+        }
+        .clipped()
+    }
+}
+
+struct Gallery: View {
+    let photos: [Photo]
+    let select: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach([0, 1], id: \.self) { column in
+                        LazyVStack(spacing: 10) {
+                            ForEach(photos.enumerated().filter { $0.offset % 2 == column }, id: \.element.id) { index, photo in
+                                Button { select(photo.id) } label: {
+                                    Thumbnail(photo: photo)
+                                        .aspectRatio(index % 3 == 0 ? 0.85 : 1.2, contentMode: .fit)
+                                        .overlay(alignment: .bottomLeading) {
+                                            Text(photo.title).font(.headline).padding(10).shadow(radius: 4)
+                                        }
+                                        .clipShape(.rect(cornerRadius: 12))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(photo.title)
+                                .accessibilityIdentifier("sesame.gallery.\(photo.id)")
+                            }
+                        }
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle("Gallery")
+            .toolbar {
+                Button("Close", systemImage: "xmark") { dismiss() }
+                    .accessibilityIdentifier("sesame.gallery.close")
+            }
+        }
+    }
+}
