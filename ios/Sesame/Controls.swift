@@ -172,3 +172,48 @@ struct Gallery: View {
         }
     }
 }
+
+struct ServerPrompt: View {
+    let previous: URL?
+    let connect: (URL) -> Void
+    @State private var address = ""
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Text(previous == nil ? "Connect to your Mac" : "Photos unavailable")
+                    .font(.title2.bold())
+                    .accessibilityIdentifier("sesame.feed.status")
+                #if targetEnvironment(simulator)
+                Text("Run npm start on your Mac, then retry the connection.")
+                #else
+                Text("Use the same Wi-Fi as your Mac. In Terminal, start the server with npm run ios:server and enter the address it prints.")
+                #endif
+                TextField("Server address", text: $address, prompt: Text("192.168.1.20:8787"))
+                    .textFieldStyle(.roundedBorder)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit(submit)
+                    .accessibilityIdentifier("sesame.server.address")
+                Button(previous == nil ? "Connect" : "Retry", action: submit)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(Catalog.localServer(address) == nil)
+                    .accessibilityIdentifier("sesame.feed.retry")
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: 420)
+            .padding()
+            .frame(maxWidth: .infinity)
+        }
+        .defaultScrollAnchor(.center)
+        .padding(.top, 58)
+        .onAppear { address = previous?.absoluteString ?? "" }
+    }
+
+    private func submit() {
+        if let url = Catalog.localServer(address) { connect(url) }
+    }
+}

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { makeServer } from './server.ts'
+import { once } from 'node:events'
+import { makeServer, startServers } from './server.ts'
 
 test('The local catalog, its assets and the web entry points agree', async t => {
   const app = makeServer()
@@ -37,4 +38,31 @@ test('The local catalog, its assets and the web entry points agree', async t => 
   for (const path of ['/server.ts', '/web/App.vue', '/app.ts', '/.git/config', '/photos/catalog.json', '/photos/no.jpg'])
     assert.equal((await get(path)).status, 404)
   assert.equal((await get('/api/photos', { method: 'POST' })).status, 405)
+})
+
+test('iOS mode keeps the website on localhost and shares only the catalog and images', async t => {
+  // Use two ephemeral loopback ports so tests never share photos over Wi-Fi.
+  const { web, device: server } = startServers(0, '127.0.0.1')
+  t.after(() => { web.close(); server?.close() })
+  assert(server)
+  await Promise.all([once(web, 'listening'), once(server, 'listening')])
+  const local = web.address()
+  assert(local && typeof local === 'object')
+  assert.equal(local.address, '127.0.0.1')
+  const homepage = await fetch('http://localhost:' + local.port + '/')
+  assert.equal(homepage.status, 200)
+  assert.match(await homepage.text(), /src="\/app\.js"/)
+  const address = server.address()
+  assert(address && typeof address === 'object')
+  const get = (path: string) => fetch('http://127.0.0.1:' + address.port + path)
+  const { photos } = await (await get('/api/photos')).json()
+  for (const path of [photos[0].image, photos[0].thumbnail]) {
+    const response = await get(path)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), 'image/jpeg')
+    await response.arrayBuffer()
+  }
+  for (const path of ['/', '/app.js', '/server.ts', '/photos/catalog.json', '/photos/unknown.jpg']) {
+    assert.equal((await get(path)).status, 404)
+  }
 })

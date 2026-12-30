@@ -5,6 +5,7 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "dev": "vite",
+    "ios:server": "npm run build && node --experimental-strip-types server.ts --ios",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
     "start": "npm run build && node --experimental-strip-types server.ts",

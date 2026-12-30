@@ -10,6 +10,7 @@ targets:
     info:
       path: Sesame/Info.plist
       properties:
+        NSLocalNetworkUsageDescription: Sesame connects to your Mac to load the photo catalog, photos and thumbnails.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UILaunchScreen: {}

@@ -1,6 +1,7 @@
 import { createServer, type RequestListener } from 'node:http'
 import { statSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
+import { networkInterfaces } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
 type Entry = { id: string; title: string; location: string; alt: string }
@@ -64,11 +65,45 @@ export const serve: RequestListener = async (req, res) => {
   }
 }
 
-export function makeServer() {
-  return createServer(serve)
+export function makeServer(photosOnly = false) {
+  if (!photosOnly) return createServer(serve)
+  return createServer((req, res) => {
+    const route = req.url?.split('?')[0]
+    if (route === '/api/photos' || route?.startsWith('/photos/')) return serve(req, res)
+    res.writeHead(404).end()
+  })
+}
+
+function deviceHost(name: string) {
+  const host = networkInterfaces()[name]?.find(({ family, internal, address }) =>
+    family === 'IPv4' && !internal && /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(address)
+  )
+  if (!host) throw Error('No private IPv4 address on ' + name + '. Connect to Wi-Fi or specify the interface with npm run ios:server -- en1.')
+  return host.address
+}
+
+export function startServers(port: number, deviceAddress?: string) {
+  const web = makeServer()
+  if (deviceAddress) {
+    web.once('error', (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EADDRINUSE') throw error
+      console.warn('Local port ' + port + ' is already in use. Keeping the existing local server running.')
+    })
+  }
+  web.listen(port, '127.0.0.1')
+  const device = deviceAddress ? makeServer(true).listen(port, deviceAddress) : undefined
+  return { web, device }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const port = Number(process.env.PORT || 8787)
-  makeServer().listen(port, '127.0.0.1', () => console.log('Sesame is ready at http://127.0.0.1:' + port))
+  const host = process.argv[2] === '--ios' ? deviceHost(process.argv[3] ?? 'en0') : undefined
+  const { web, device } = startServers(port, host)
+  const localHost = device ? 'localhost' : '127.0.0.1'
+  web.once('listening', () => console.log('Sesame on your Mac at http://' + localHost + ':' + port))
+  device?.once('listening', () => {
+    console.log('iOS Simulator at http://127.0.0.1:' + port)
+    console.log('Enter this address in Sesame on your iPhone or iPad', 'http://' + host + ':' + port)
+    console.log('Devices on this network can read the photos. Press Ctrl+C to stop sharing.')
+  })
 }

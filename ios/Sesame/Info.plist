@@ -23,6 +23,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Sesame connects to your Mac to load the photo catalog, photos and thumbnails.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 </dict>

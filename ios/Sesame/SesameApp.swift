@@ -1,3 +1,4 @@
+import Network
 import SwiftUI
 
 @main
@@ -11,29 +12,60 @@ struct SesameApp: App {
     }
 }
 
-struct Photo: Identifiable, Decodable {
-    let id, title, location, alt, image, thumbnail: String
-
-    static let server = URL(string: "http://localhost:8787")!
-    var fullURL: URL { Self.server.appending(path: image) }
-    var previewURL: URL { Self.server.appending(path: thumbnail) }
+struct Photo: Identifiable {
+    let id, title, location, alt: String
+    let fullURL, previewURL: URL
 }
 
 struct Catalog: Decodable {
-    let photos: [Photo]
+    private struct Entry: Decodable {
+        let id, title, location, alt, image, thumbnail: String
+    }
+    private let photos: [Entry]
 
-    static func load() async throws -> [Photo] {
-        let request = URLRequest(url: Photo.server.appending(path: "api/photos"), timeoutInterval: 10)
+    static let addressKey = "sesame.photoServer"
+
+    static var initialServer: URL? {
+        #if targetEnvironment(simulator)
+        return URL(string: "http://127.0.0.1:8787")
+        #else
+        return UserDefaults.standard.string(forKey: addressKey).flatMap(localServer)
+        #endif
+    }
+
+    static func localServer(_ input: String) -> URL? {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let address = text.contains("://") ? text : "http://" + text
+        guard var parts = URLComponents(string: address), parts.scheme == "http",
+              parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
+              parts.path.isEmpty || parts.path == "/",
+              let host = parts.host, let ip = IPv4Address(host),
+              (1...65535).contains(parts.port ?? 8787) else { return nil }
+        let bytes = ip.rawValue
+        guard bytes[0] == 10 || (bytes[0] == 192 && bytes[1] == 168)
+                || (bytes[0] == 172 && (16...31).contains(bytes[1]))
+                || host == "127.0.0.1" else { return nil }
+        parts.port = parts.port ?? 8787
+        return parts.url
+    }
+
+    static func load(from server: URL) async throws -> [Photo] {
+        let request = URLRequest(url: server.appending(path: "api/photos"), timeoutInterval: 10)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw URLError(.badServerResponse)
         }
-        return try JSONDecoder().decode(Catalog.self, from: data).photos
+        return try JSONDecoder().decode(Catalog.self, from: data).photos.map { entry in
+            Photo(id: entry.id, title: entry.title, location: entry.location, alt: entry.alt,
+                  fullURL: server.appending(path: entry.image),
+                  previewURL: server.appending(path: entry.thumbnail))
+        }
     }
 }
 
 struct Browser: View {
     @State private var photos: [Photo]?
+    @State private var server = Catalog.initialServer
     @State private var retry = 0
     @State private var failed = false
     @State private var savedOnly = false
@@ -93,9 +125,14 @@ struct Browser: View {
                     Text("Tap the heart on a photo to keep it here.")
                 }
                 .accessibilityIdentifier("sesame.library.empty")
-            } else if failed || photos != nil {
+            } else if server == nil || failed {
+                ServerPrompt(previous: server) { url in
+                    server = url
+                    retry += 1
+                }
+            } else if photos != nil {
                 VStack {
-                    Text(failed ? "Photos unavailable" : "No photos yet")
+                    Text("No photos yet")
                         .accessibilityIdentifier("sesame.feed.status")
                     Button("Retry") { retry += 1 }
                         .frame(minHeight: 44)
@@ -120,10 +157,13 @@ struct Browser: View {
             }
         }
         .task(id: retry) {
+            guard let server else { return }
             failed = false
             photos = nil
             do {
-                let result = try await Catalog.load()
+                let result = try await Catalog.load(from: server)
+                try Task.checkCancellation()
+                UserDefaults.standard.set(server.absoluteString, forKey: Catalog.addressKey)
                 photos = result
                 currentID = result.first?.id
             } catch {
