@@ -112,3 +112,12 @@ report.????????.??????.*.json
 *.db-journal
 *.db-wal
 *.db-shm
+
+# Keep the demo catalog and three photo pairs. Other media stays local.
+/photos/*
+!/photos/catalog.json
+!/photos/thumbs/
+/photos/thumbs/*
+!/photos/**/moraine.jpg
+!/photos/**/higashiyama.jpg
+!/photos/**/quiraing.jpg

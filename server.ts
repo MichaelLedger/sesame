@@ -1,4 +1,5 @@
 import { createServer, type RequestListener } from 'node:http'
+import { statSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -12,13 +13,19 @@ const assets = new Map<string, [string, string]>([
   ['/seed.svg', ['dist/seed.svg', 'image/svg+xml']]
 ])
 
-const photos = entries.map(({ id, title, location, alt }) => {
+const ids = new Set<string>()
+const photos = entries.flatMap(({ id, title, location, alt }) => {
   const image = '/photos/' + id + '.jpg'
   const thumbnail = '/photos/thumbs/' + id + '.jpg'
-  if (!/^[a-z0-9-]+$/.test(id) || assets.has(image) || !title || !location || !alt)
+  if (!/^[a-z0-9-]+$/.test(id) || ids.has(id) || !title || !location || !alt)
     throw Error('Invalid or duplicate catalog entry: ' + id)
-  for (const path of [image, thumbnail]) assets.set(path, [path.slice(1), 'image/jpeg'])
-  return { id, title, location, alt, image, thumbnail }
+  ids.add(id)
+
+  // Only publish complete pairs from this checkout.
+  const paths = [image, thumbnail]
+  if (!paths.every(path => statSync(file(path.slice(1)), { throwIfNoEntry: false })?.isFile())) return []
+  for (const path of paths) assets.set(path, [path.slice(1), 'image/jpeg'])
+  return [{ id, title, location, alt, image, thumbnail }]
 })
 const feed = JSON.stringify({ photos })
 

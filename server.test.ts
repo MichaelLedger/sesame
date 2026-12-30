@@ -13,8 +13,11 @@ test('The local catalog, its assets and the web entry points agree', async t => 
   const { photos } = await (await get('/api/photos')).json() as {
     photos: { id: string; image: string; thumbnail: string; title: string; alt: string; location: string }[]
   }
-  assert(photos.length > 1)
-  assert.equal(new Set(photos.map(p => p.id)).size, photos.length)
+  const ids = new Set(photos.map(p => p.id))
+  assert.equal(ids.size, photos.length)
+  for (const id of ['moraine', 'higashiyama', 'quiraing']) {
+    assert(ids.has(id), 'Missing demo photo or thumbnail: ' + id)
+  }
   for (const photo of photos) {
     assert(photo.title && photo.alt && photo.location)
     for (const path of [photo.image, photo.thumbnail]) {
