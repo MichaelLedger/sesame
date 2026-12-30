@@ -6,23 +6,29 @@ Sesame is a photo browser. Swipe vertically through the feed, jump using the thu
 | --- | --- | --- |
 | iOS | Swift | SwiftUI, paged ScrollView, LazyVStack, AsyncImage |
 | Android | Kotlin | Jetpack Compose, VerticalPager, LazyRow, LazyVerticalStaggeredGrid |
-| H5 | TypeScript | HTML, CSS scroll snap, CSS columns, localStorage |
+| H5 | TypeScript | Vue 3, Pinia, Vite, CSS scroll snap, CSS columns |
 | Local API | TypeScript | Node HTTP server, JSON catalog, JPEG files |
 
 ## Start the local server
 
-Use Node 22.13 or later and TypeScript 5. If TypeScript is already on your path, the server and browser need no package installation. The development dependencies in package.json also support a local TypeScript installation.
-
-Run these commands from the repository root.
+Use Node 22.13 or later. Run these commands from the repository root. The first command restores the locked dependencies and is only needed on a fresh checkout or after dependency changes.
 
 ```sh
+npm ci
 npm test
 npm start
 ```
 
 Open [Sesame](http://127.0.0.1:8787) and keep the server running. On desktop, use the wheel, arrow keys, Home or End. Use the grid button for the gallery and Escape to close it.
 
-The server listens only on the Mac's loopback interface. Clients use the same port by default. To change it, set the server's `PORT` environment variable and update both native base URLs. Rebuild the browser with `npm run build` after editing TypeScript. Restart the server after editing the catalog or server code.
+For development, run `npm run dev` in place of `npm start`. Vite reloads the Vue client as you edit it. Both modes serve the same photo API and use the same local address. Keep the same hostname and port to retain browser favorites. To change the port, set `PORT` and update both native base URLs.
+
+## Web client
+
+- `web/App.vue` renders the controls, gallery and status messages. `PhotoPage.vue` handles lazy loading and individual image retries. `PhotoChoices.vue` renders the shared gallery and filmstrip buttons.
+- `web/library.ts` is the Pinia store for the catalog, current selection, fit mode and saved IDs. It reads and writes the existing `sesame.saved` key in localStorage.
+- `web/usePhotoNavigation.ts` coordinates scroll snapping, keyboard shortcuts, resizing and gallery selection. The layout stays in `web/style.css`.
+- `npm run build` checks TypeScript modules and bundles the Vue client into `dist/`. The production Node server serves those assets and the photo API. Restart the server after changing the catalog.
 
 ## Native apps
 

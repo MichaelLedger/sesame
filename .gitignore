@@ -8,6 +8,7 @@
 .TemporaryItems/
 .idea/
 *.iml
+*.code-workspace.local
 *.swp
 *.swo
 *~
@@ -83,6 +84,10 @@ node_modules/
 .pnpm-store/
 .cache/
 .vite/
+.vite-temp/
+vite.config.*.timestamp-*.mjs
+vite.config.*.timestamp-*.cjs
+.vitest/
 .parcel-cache/
 .eslintcache
 *.tsbuildinfo
@@ -91,16 +96,19 @@ coverage/
 playwright-report/
 test-results/
 *.pid
+*.pidfile
 *.pid.lock
 report.????????.??????.*.json
 
 # Local backend data
 *.sqlite
+*.sqlite-journal
 *.sqlite3
 *.sqlite-wal
 *.sqlite-shm
 *.sqlite3-wal
 *.sqlite3-shm
 *.db
+*.db-journal
 *.db-wal
 *.db-shm

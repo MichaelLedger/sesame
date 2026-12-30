@@ -26,9 +26,12 @@ test('The local catalog, its assets and the web entry points agree', async t => 
       assert.equal((await get(path, { headers: { 'If-None-Match': etag } })).status, 304)
     }
   }
-  for (const path of ['/', '/app.js', '/style.css', '/seed.svg'])
-    assert.equal((await get(path, {method: 'HEAD'})).status, 200)
-  for (const path of ['/server.ts', '/.git/config', '/photos/catalog.json', '/photos/no.jpg'])
+  const html = await (await get('/')).text()
+  for (const path of ['/app.js', '/style.css', '/seed.svg']) {
+    assert(html.includes('"' + path + '"'), 'Missing web asset ' + path)
+    assert.equal((await get(path, { method: 'HEAD' })).status, 200)
+  }
+  for (const path of ['/server.ts', '/web/App.vue', '/app.ts', '/.git/config', '/photos/catalog.json', '/photos/no.jpg'])
     assert.equal((await get(path)).status, 404)
   assert.equal((await get('/api/photos', { method: 'POST' })).status, 405)
 })

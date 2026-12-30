@@ -4,12 +4,20 @@
   "type": "module",
   "engines": { "node": ">=22.13" },
   "scripts": {
-    "build": "tsc --strict --target es2022 --module es2022 --outDir dist web/app.ts",
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
     "start": "npm run build && node --experimental-strip-types server.ts",
-    "test": "npm run build && node --experimental-strip-types --test server.test.ts"
+    "test": "npm run build && node --experimental-strip-types --test server.test.ts web/library.test.ts"
+  },
+  "dependencies": {
+    "pinia": "3.0.4",
+    "vue": "3.5.22"
   },
   "devDependencies": {
-    "typescript": "^5.0.2",
-    "@types/node": "^22.0.0"
+    "@types/node": "22.14.1",
+    "@vitejs/plugin-vue": "5.2.4",
+    "typescript": "5.8.3",
+    "vite": "5.4.21"
   }
 }
