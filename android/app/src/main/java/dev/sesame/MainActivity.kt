@@ -18,8 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -103,18 +106,21 @@ private fun Browser() {
                 }
                 LaunchedEffect(index) { if (!savedOnly) discovery = index }
 
-                VerticalPager(pager, Modifier.fillMaxSize(), key = { photos[it].id }) { i ->
+                val displayed = remember(current.image) { mutableStateOf<ImageBitmap?>(null) }
+                var frame by remember { mutableStateOf(IntSize.Zero) }
+                VerticalPager(pager, Modifier.fillMaxSize().onSizeChanged { frame = it }, key = { photos[it].id }) { i ->
                     val photo = photos[i]
-                    PhotoImage(photo.image, photo.alt, if (fit) ContentScale.Fit else ContentScale.Crop)
+                    PhotoImage(photo.image, photo.alt, if (fit) ContentScale.Fit else ContentScale.Crop,
+                        displayed = displayed.takeIf { i == index })
                 }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    listOf(Color.Black.copy(alpha = .55f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = .73f))
+                    listOf(Color.Black.copy(alpha = .55f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = FeedShade))
                 )))
                 BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
                     val showStrip = maxHeight > 400.dp
                     Column(Modifier.align(Alignment.BottomCenter).padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        Caption(current, current.id in saved, fit, { fit = !fit }) {
+                        Caption(current, displayed.value, frame, current.id in saved, fit, { fit = !fit }) {
                             saved = if (current.id in saved) saved - current.id else saved + current.id
                             preferences.edit().putStringSet("saved", saved).apply()
                         }

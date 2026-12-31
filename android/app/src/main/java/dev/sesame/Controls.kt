@@ -22,16 +22,26 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 
 val Gold = Color(0xFFFFDB67)
 
 @Composable
-fun PhotoImage(path: String, alt: String?, scale: ContentScale) {
+fun PhotoImage(path: String, alt: String?, scale: ContentScale, displayed: MutableState<ImageBitmap?>? = null) {
     var bitmap by remember(path) { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(path) { mutableStateOf(false) }
     var attempt by remember(path) { mutableIntStateOf(0) }
@@ -43,6 +53,12 @@ fun PhotoImage(path: String, alt: String?, scale: ContentScale) {
             throw cancel
         } catch (_: Exception) {
             failed = true
+        }
+    }
+    if (displayed != null) {
+        DisposableEffect(displayed, bitmap) {
+            displayed.value = bitmap
+            onDispose { displayed.value = null }
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -97,14 +113,23 @@ fun Header(savedOnly: Boolean, canBrowse: Boolean, select: (Boolean) -> Unit,
 }
 
 @Composable
-fun Caption(photo: Photo, saved: Boolean, fit: Boolean, changeFit: () -> Unit, toggle: () -> Unit) {
+fun Caption(photo: Photo, image: ImageBitmap?, frame: IntSize, saved: Boolean, fit: Boolean,
+            changeFit: () -> Unit, toggle: () -> Unit) {
+    var bounds by remember { mutableStateOf(IntRect.Zero) }
+    val color = remember(image, frame, bounds, fit) {
+        if (image == null) Color.White else labelColor(
+            IntSize(image.width, image.height), frame, bounds, fit, pixel = image.asAndroidBitmap()::getPixel
+        )
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(photo.title, fontSize = 29.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.weight(1f).wrapContentWidth(Alignment.Start).onGloballyPositioned {
+            bounds = IntRect(it.positionInRoot().round(), it.size)
+        }) {
+            Text(photo.title, color = color, fontSize = 29.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.LocationOn, null, Modifier.size(16.dp))
-                Text(photo.location, Modifier.padding(start = 4.dp), fontSize = 14.sp)
+                Icon(Icons.Default.LocationOn, null, Modifier.size(16.dp), tint = color)
+                Text(photo.location, Modifier.padding(start = 4.dp), color = color, fontSize = 14.sp)
             }
         }
         CircleAction(if (fit) "Fill screen" else "Fit entire photo", changeFit) {
@@ -150,22 +175,42 @@ fun Filmstrip(photos: List<Photo>, active: Int, jump: (Int) -> Unit) {
 fun Gallery(photos: List<Photo>, active: Int, jump: (Int) -> Unit, close: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Color(0xFF17181C)).safeDrawingPadding().padding(14.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Gallery", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-            CircleAction("Close gallery", close) { Icon(Icons.Default.Close, null) }
+            Text("Gallery", Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            CircleAction("Close gallery", close) { Icon(Icons.Default.Close, null, tint = Color.White) }
         }
         LazyVerticalStaggeredGrid(StaggeredGridCells.Adaptive(145.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalItemSpacing = 10.dp) {
             itemsIndexed(photos, key = { _, photo -> photo.id }) { index, photo ->
                 val shape = RoundedCornerShape(12.dp)
+                val displayed = remember(photo.thumbnail) { mutableStateOf<ImageBitmap?>(null) }
+                var frame by remember { mutableStateOf(IntSize.Zero) }
                 Box(Modifier.fillMaxWidth().aspectRatio(if (index % 3 == 0) .82f else 1.15f)
-                    .clip(shape).border(2.dp, if (index == active) Gold else Color.Transparent, shape)
+                    .onSizeChanged { frame = it }.clip(shape).border(2.dp, if (index == active) Gold else Color.Transparent, shape)
                     .clickable { jump(index) }) {
-                    PhotoImage(photo.thumbnail, null, ContentScale.Crop)
-                    Text(photo.title, Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .7f))))
-                        .padding(12.dp), fontWeight = FontWeight.SemiBold)
+                    PhotoImage(photo.thumbnail, null, ContentScale.Crop, displayed)
+                    GalleryTitle(photo.title, displayed.value, frame, Modifier.align(Alignment.BottomStart))
                 }
             }
         }
     }
+}
+
+@Composable
+private fun GalleryTitle(title: String, image: ImageBitmap?, frame: IntSize, modifier: Modifier) {
+    val padding = 12.dp
+    val inset = with(LocalDensity.current) { padding.roundToPx() }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val color = remember(image, frame, size, inset, rtl) {
+        val x = if (rtl) frame.width - inset - size.width else inset
+        val bounds = IntRect(IntOffset(x, frame.height - inset - size.height), size)
+        if (image == null) Color.White else labelColor(
+            IntSize(image.width, image.height), frame, bounds, fit = false,
+            galleryPadding = inset, pixel = image.asAndroidBitmap()::getPixel
+        )
+    }
+    Text(title, modifier.fillMaxWidth()
+        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = GalleryShade))))
+        .padding(padding).wrapContentWidth(Alignment.Start).onSizeChanged { size = it },
+        color = color, fontWeight = FontWeight.SemiBold)
 }
