@@ -56,7 +56,7 @@ To test from the phone, append `/api/photos` to the printed device address and o
 
 [GET /api/photos](http://127.0.0.1:8787/api/photos) returns a `photos` array in display order. Each entry has a stable `id`, `title`, `location`, `alt`, `image` and `thumbnail`. The last two fields are paths relative to the server origin. The clients use the ID to keep saved photos associated with the right image after reordering.
 
-The demo includes Moraine Lake, Higashiyama and The Quiraing. Git tracks these three JPEGs, their thumbnails and the catalog. Other photos and previews stay local. On startup the server skips catalog entries missing either file. Back up local photos separately.
+The demo includes Moraine Lake, White Sands, Higashiyama, Morning Tide and The Quiraing. Swipe between these photos to compare captions over bright and dark backgrounds. Git tracks these five JPEGs, their thumbnails and the catalog. Other photos and previews stay local. On startup the server skips catalog entries missing either file. Back up local photos separately.
 
 To add a photo, add a unique lowercase ID to [the catalog](photos/catalog.json). Put a JPEG at `photos/<id>.jpg` and a small preview at `photos/thumbs/<id>.jpg`. Keep the full image near 2160 pixels on the long side to limit mobile memory usage. Run the tests and restart the server.
 

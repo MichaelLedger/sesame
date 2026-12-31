@@ -7,11 +7,25 @@
     "source": "https://images.unsplash.com/photo-1493246507139-91e8fad9978e"
   },
   {
+    "id": "white-sands",
+    "title": "White Sands",
+    "location": "New Mexico, USA",
+    "alt": "A green yucca rises from sunlit white dunes under a blue sky",
+    "source": "https://images.unsplash.com/photo-1734712877274-3d208002c64d"
+  },
+  {
     "id": "higashiyama",
     "title": "Higashiyama",
     "location": "Kyoto, Japan",
     "alt": "A lantern-lit street leading to a wooden pagoda at dusk",
     "source": "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e"
+  },
+  {
+    "id": "beach",
+    "title": "Morning Tide",
+    "location": "Sandy beach",
+    "alt": "Sunlight reflects on pale sand as a turquoise wave reaches the shore",
+    "source": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e"
   },
   {
     "id": "quiraing",

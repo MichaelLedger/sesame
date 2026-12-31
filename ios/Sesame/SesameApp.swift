@@ -74,6 +74,8 @@ struct Browser: View {
     @State private var discoveryID: String?
     @State private var gallery = false
     @State private var fit = false
+    @State private var displayedImage: Image?
+    @State private var photoFrame = CGRect.zero
     @Environment(\.verticalSizeClass) private var verticalSize
 
     private var selection: [Photo] {
@@ -90,26 +92,28 @@ struct Browser: View {
                 ScrollView(.vertical) {
                     LazyVStack(spacing: 0) {
                         ForEach(items) { photo in
-                            PhotoPage(photo: photo, fit: fit)
+                            PhotoPage(photo: photo, fit: fit, active: photo.id == active.id)
                                 .containerRelativeFrame([.horizontal, .vertical])
                         }
                     }
                     .scrollTargetLayout()
                 }
+                .onPreferenceChange(ActiveImage.self) { displayedImage = $0 }
                 .scrollPosition(id: $currentID)
                 .scrollTargetBehavior(.paging)
                 .scrollIndicators(.hidden)
                 .ignoresSafeArea()
                 .accessibilityIdentifier("sesame.feed.pages")
 
-                LinearGradient(colors: [.black.opacity(0.55), .clear, .clear, .black.opacity(0.75)],
-                               startPoint: .top, endPoint: .bottom)
+                PhotoContrast.feedGradient
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("photoSurface")) } action: { photoFrame = $0 }
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
 
                 VStack(spacing: 12) {
                     Spacer()
-                    Caption(photo: active, saved: favorites.contains(active.id), fit: $fit) {
+                    Caption(background: PhotoContrast(image: displayedImage, frame: photoFrame, mode: fit ? .fit : .fill),
+                            photo: active, saved: favorites.contains(active.id), fit: $fit) {
                         toggle(active, in: items)
                     }
                     if verticalSize != .compact {
@@ -142,6 +146,7 @@ struct Browser: View {
                 ProgressView("Loading photos…").accessibilityIdentifier("sesame.feed.loading")
             }
         }
+        .coordinateSpace(.named("photoSurface"))
         .overlay(alignment: .top) {
             Header(savedOnly: savedOnly, canBrowse: !items.isEmpty, showGallery: { gallery = true }) { saved in
                 guard saved != savedOnly else { return }
@@ -184,9 +189,18 @@ struct Browser: View {
     }
 }
 
+private struct ActiveImage: PreferenceKey {
+    static let defaultValue: Image? = nil
+
+    static func reduce(value: inout Image?, nextValue: () -> Image?) {
+        if let image = nextValue() { value = image }
+    }
+}
+
 struct PhotoPage: View {
     let photo: Photo
     let fit: Bool
+    let active: Bool
     @State private var retry = 0
 
     var body: some View {
@@ -195,6 +209,7 @@ struct PhotoPage: View {
                 switch phase {
                 case .success(let image):
                     image.resizable().aspectRatio(contentMode: fit ? .fit : .fill)
+                        .preference(key: ActiveImage.self, value: active ? image : nil)
                         .accessibilityLabel(photo.alt)
                         .accessibilityIdentifier("sesame.photo.\(photo.id)")
                 case .failure:

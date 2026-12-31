@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { useCaptionContrast } from './photoContrast'
 import { useLibrary } from './library'
 import { usePhotoNavigation } from './usePhotoNavigation'
 import PhotoPage from './PhotoPage.vue'
@@ -7,9 +8,12 @@ import PhotoChoices from './PhotoChoices.vue'
 
 const library = useLibrary()
 const feed = useTemplateRef<HTMLElement>('feed')
+const caption = useTemplateRef<HTMLElement>('caption')
 const strip = useTemplateRef<HTMLElement>('strip')
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const { go, onScroll, openGallery, jump } = usePhotoNavigation(feed, strip, dialog)
+
+useCaptionContrast(feed, caption)
 
 const fullscreen = ref(!!document.fullscreenElement)
 const canFullscreen = document.fullscreenEnabled
@@ -92,7 +96,7 @@ onUnmounted(() => document.removeEventListener('fullscreenchange', syncFullscree
       </button>
     </div>
     <footer>
-      <div class="caption" aria-live="polite" aria-atomic="true">
+      <div ref="caption" class="caption" aria-live="polite" aria-atomic="true">
         <h1>{{ library.current.title }}</h1>
         <div>
           <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>

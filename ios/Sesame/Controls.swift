@@ -54,7 +54,77 @@ struct Header: View {
     }
 }
 
+// Resolve the same 11 by 5 samples as Android, using the already loaded SwiftUI image.
+struct PhotoContrast: Equatable {
+    let image: Image?
+    let frame: CGRect
+    enum Mode { case fit, fill, thumbnail }
+    let mode: Mode
+
+    static var feedGradient: LinearGradient {
+        LinearGradient(colors: [.black.opacity(0.55), .clear, .clear, .black.opacity(0.75)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+
+    @MainActor
+    func color(behind label: CGRect) -> Color {
+        guard let image, !frame.isEmpty, !label.isEmpty else { return .white }
+        let columns = 11, rows = 5
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: columns, height: rows, bitsPerComponent: 8,
+                                      bytesPerRow: columns * 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = context.data else { return .white }
+
+        let renderer = ImageRenderer(content: image.resizable()
+            .aspectRatio(contentMode: mode == .fit ? .fit : .fill)
+            .frame(width: frame.width, height: frame.height)
+            .clipped()
+            .background(.black)
+            .overlay { if mode != .thumbnail { Self.feedGradient } })
+        // The bitmap context starts at the lower left. Only render the label's rectangle.
+        context.scaleBy(x: CGFloat(columns) / label.width, y: CGFloat(rows) / label.height)
+        context.translateBy(x: frame.minX - label.minX, y: label.maxY - frame.maxY)
+        renderer.render { _, draw in draw(context) }
+
+        let pixels = data.assumingMemoryBound(to: UInt8.self)
+        func linear(_ byte: UInt8) -> Double {
+            let c = Double(byte) / 255
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        var light = 0
+        for i in stride(from: 0, to: rows * columns * 4, by: 4) {
+            let luminance = 0.2126 * linear(pixels[i]) + 0.7152 * linear(pixels[i + 1])
+                + 0.0722 * linear(pixels[i + 2])
+            if luminance > 0.17913 { light += 1 }
+        }
+        return light > rows * columns / 2 ? .black : .white
+    }
+}
+
+private struct PhotoLabel: ViewModifier {
+    let background: PhotoContrast
+    @State private var bounds = CGRect.zero
+    @State private var color = Color.white
+
+    private struct Sample: Equatable {
+        let background: PhotoContrast
+        let bounds: CGRect
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(color)
+            .shadow(color: color == .black ? .white.opacity(0.3) : .black.opacity(0.33), radius: 4)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("photoSurface")) } action: { bounds = $0 }
+            .task(id: Sample(background: background, bounds: bounds)) {
+                color = background.color(behind: bounds)
+            }
+    }
+}
+
 struct Caption: View {
+    let background: PhotoContrast
     let photo: Photo
     let saved: Bool
     @Binding var fit: Bool
@@ -68,7 +138,7 @@ struct Caption: View {
                 Label(photo.location, systemImage: "mappin.and.ellipse").labelStyle(.titleAndIcon).font(.subheadline)
                     .accessibilityIdentifier("sesame.photo.location")
             }
-            .shadow(radius: 4)
+            .modifier(PhotoLabel(background: background))
             Spacer(minLength: 0)
             Button(fit ? "Fill screen" : "Fit entire photo",
                    systemImage: fit ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left") {
@@ -122,13 +192,30 @@ struct Filmstrip: View {
 
 struct Thumbnail: View {
     let photo: Photo
+    var showTitle = false
 
     var body: some View {
         Color.gray.opacity(0.3).overlay {
-            AsyncImage(url: photo.previewURL) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                ProgressView()
+            AsyncImage(url: photo.previewURL) { phase in
+                Color.clear.overlay {
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .overlay {
+                    if showTitle {
+                        GeometryReader { proxy in
+                            Text(photo.title).font(.headline)
+                                .modifier(PhotoLabel(background: PhotoContrast(
+                                    image: phase.image, frame: CGRect(origin: .zero, size: proxy.size), mode: .thumbnail)))
+                                .padding(10)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        }
+                    }
+                }
+                .coordinateSpace(.named("photoSurface"))
             }
         }
         .clipped()
@@ -148,11 +235,8 @@ struct Gallery: View {
                         LazyVStack(spacing: 10) {
                             ForEach(photos.enumerated().filter { $0.offset % 2 == column }, id: \.element.id) { index, photo in
                                 Button { select(photo.id) } label: {
-                                    Thumbnail(photo: photo)
+                                    Thumbnail(photo: photo, showTitle: true)
                                         .aspectRatio(index % 3 == 0 ? 0.85 : 1.2, contentMode: .fit)
-                                        .overlay(alignment: .bottomLeading) {
-                                            Text(photo.title).font(.headline).padding(10).shadow(radius: 4)
-                                        }
                                         .clipShape(.rect(cornerRadius: 12))
                                 }
                                 .buttonStyle(.plain)

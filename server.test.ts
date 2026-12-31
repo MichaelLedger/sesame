@@ -16,7 +16,7 @@ test('The local catalog, its assets and the web entry points agree', async t => 
   }
   const ids = new Set(photos.map(p => p.id))
   assert.equal(ids.size, photos.length)
-  for (const id of ['moraine', 'higashiyama', 'quiraing']) {
+  for (const id of ['moraine', 'white-sands', 'higashiyama', 'beach', 'quiraing']) {
     assert(ids.has(id), 'Missing demo photo or thumbnail: ' + id)
   }
   for (const photo of photos) {

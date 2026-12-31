@@ -113,7 +113,7 @@ report.????????.??????.*.json
 *.db-wal
 *.db-shm
 
-# Keep the demo catalog and three photo pairs. Other media stays local.
+# Keep the demo catalog and five photo pairs. Other media stays local.
 /photos/*
 !/photos/catalog.json
 !/photos/thumbs/
@@ -121,3 +121,5 @@ report.????????.??????.*.json
 !/photos/**/moraine.jpg
 !/photos/**/higashiyama.jpg
 !/photos/**/quiraing.jpg
+!/photos/**/white-sands.jpg
+!/photos/**/beach.jpg
