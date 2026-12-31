@@ -1,5 +1,6 @@
 package dev.sesame
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -45,15 +46,25 @@ private fun Browser() {
     var fit by rememberSaveable { mutableStateOf(false) }
     var gallery by rememberSaveable { mutableStateOf(false) }
     var discovery by rememberSaveable { mutableIntStateOf(0) }
+    val emulator = remember {
+        Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish" ||
+            Build.PRODUCT.startsWith("sdk_gphone") || Build.MODEL.contains("Android SDK built for")
+    }
+    var address by rememberSaveable {
+        val savedServer = preferences.getString("photoServer", null)?.let(PhotoServer::parse)
+        mutableStateOf(savedServer?.origin ?: if (emulator) PhotoServer.EMULATOR else null)
+    }
     var retry by remember { mutableIntStateOf(0) }
     var catalog by remember { mutableStateOf<List<Photo>?>(null) }
     var failed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(retry) {
+    LaunchedEffect(address, retry) {
+        val server = address?.let(PhotoServer::parse) ?: return@LaunchedEffect
         failed = false
         catalog = null
         try {
-            catalog = Library.photos()
+            catalog = Library.photos(server)
+            preferences.edit().putString("photoServer", server.origin).apply()
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -65,8 +76,12 @@ private fun Browser() {
     val photos = if (savedOnly) all.filter { it.id in saved } else all
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
-            failed || catalog?.isEmpty() == true -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (failed) "Photos unavailable" else "No photos yet")
+            address == null || failed -> ServerPrompt(address, emulator) {
+                address = it.origin
+                retry++
+            }
+            catalog?.isEmpty() == true -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("No photos yet")
                 TextButton(onClick = { retry++ }) { Text("Retry") }
             }
             catalog == null -> CircularProgressIndicator()

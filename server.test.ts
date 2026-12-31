@@ -40,7 +40,7 @@ test('The local catalog, its assets and the web entry points agree', async t => 
   assert.equal((await get('/api/photos', { method: 'POST' })).status, 405)
 })
 
-test('iOS mode keeps the website on localhost and shares only the catalog and images', async t => {
+test('Mobile mode keeps the website on localhost and shares only the catalog and images', async t => {
   // Use two ephemeral loopback ports so tests never share photos over Wi-Fi.
   const { web, device: server } = startServers(0, '127.0.0.1')
   t.after(() => { web.close(); server?.close() })

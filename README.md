@@ -21,7 +21,7 @@ npm start
 
 Open [Sesame](http://127.0.0.1:8787) and keep the server running. On desktop, use the wheel, arrow keys, Home or End. Use the grid button for the gallery and Escape to close it.
 
-For development, run `npm run dev` in place of `npm start`. Vite reloads the Vue client as you edit it. Both modes serve the same photo API and use the same local address. Keep the same hostname and port to retain browser favorites. To change the port, set `PORT`, enter the matching address in Sesame on iOS, and update the Android base URL.
+For development, run `npm run dev` in place of `npm start`. Vite reloads the Vue client as you edit it. Both modes serve the same photo API and use the same local address. Keep the same hostname and port to retain browser favorites. To change the port, set `PORT` and enter the matching address in Sesame on iOS or Android.
 
 ## Web client
 
@@ -33,18 +33,24 @@ For development, run `npm run dev` in place of `npm start`. Vite reloads the Vue
 ## Native apps
 
 - **iOS 17 or newer** — Open `ios/Sesame.xcodeproj` in Xcode. The Sesame target uses `http://127.0.0.1:8787` in the iOS Simulator. Start `npm run dev` or `npm start` first. The project is included. Regenerate it with `xcodegen generate` inside `ios` only after changing `project.yml` or the source file list.
-- **Android 8 or newer** — Open `android` in Android Studio. Use JDK 21, Android SDK 37 and a local Gradle 9.6.0 installation. The project uses Android Gradle Plugin 9.4.0 and has no wrapper. From `android`, run `gradle :app:assembleDebug` to compile. The Android emulator reaches the Mac at `http://10.0.2.2:8787`.
+- **Android 8 or newer** — Open `android` in Android Studio. Use JDK 21, Android SDK 37 and a local Gradle 9.6.0 installation. The project uses Android Gradle Plugin 9.4.0 and has no wrapper. From `android`, run `gradle :app:assembleDebug` to compile. The Android Emulator defaults to `http://10.0.2.2:8787`. For emulator-only use, start `npm run dev` or `npm start` on the Mac. If Sesame asks for a server, enter the emulator address on the connection screen.
 
-### Connect an iPhone or iPad
+### Connect an Android phone, iPhone or tablet
 
-On a physical device, localhost points to the device itself. Run `npm run ios:server` on your Mac using a trusted private Wi-Fi network. This starts both the [Mac website](http://localhost:8787) and a read-only photo server for the phone. Devices that can reach this server can read your local photos without a password. The website stays on loopback. If Vite is already running on that port, you can keep using it.
+1. Connect the device and Mac to the same trusted Wi-Fi network. In the Sesame repository on the Mac, run **one** command, `npm run android:server` or `npm run ios:server`. Both start the same server for all clients. If Wi-Fi uses an interface other than `en0`, find it with `networksetup -listallhardwareports` and pass its name, for example `npm run android:server -- en1`.
+2. Open Sesame. On Android, use the debug build to connect over Wi-Fi. On a physical device, enter the **device address** printed in Terminal and tap **Connect**. Allow local network access if prompted. The app remembers the successful address for the catalog, photos and thumbnails. If the Mac's IP changes, edit the address on the retry screen.
+3. Press Control-C to stop sharing. Anyone who can reach the device server can read all available catalog photos without a password.
 
-1. Connect the device and Mac to the same Wi-Fi network.
-2. From the Sesame repository on your Mac, run `npm run ios:server`. It uses the private IPv4 address on `en0` by default. If Wi-Fi is on another interface, find it with `networksetup -listallhardwareports` and pass the name, for example `npm run ios:server -- en1`.
-3. In Sesame, enter the iPhone or iPad address printed in Terminal, tap **Connect** and allow **Local Network** access. The app remembers a successful connection and uses that server for the catalog, full photos and thumbnails. If the address changes, enter the new one on the retry screen.
-4. Press Control-C in Terminal when finished to stop sharing.
+| Client | Default address |
+| --- | --- |
+| Mac browser | [http://localhost:8787](http://localhost:8787) |
+| Android Emulator | `http://10.0.2.2:8787` |
+| iOS Simulator | `http://127.0.0.1:8787` |
+| Physical device | The Mac's Wi-Fi address printed in Terminal |
 
-If the phone cannot connect, try opening the printed address with `/api/photos` appended in Safari on the phone. The device server only serves the catalog and photo files, so its root URL returns 404. If Safari cannot reach the catalog, check the Mac firewall and whether the network permits communication between devices. If Safari works, check Sesame’s permission in **Settings → Privacy & Security → Local Network**, then tap **Retry**.
+On a phone, localhost points to the phone itself. The website stays on the Mac's loopback interface. If Vite is already running on that port, you can keep using it. The Wi-Fi address serves only the API and photos, so its root URL returns 404.
+
+To test from the phone, append `/api/photos` to the printed device address and open it in the phone's browser. If it fails, check the Mac firewall and whether the network allows devices to communicate. On iOS, check **Settings → Privacy & Security → Local Network** if the browser works but Sesame cannot connect.
 
 ## Photo API
 

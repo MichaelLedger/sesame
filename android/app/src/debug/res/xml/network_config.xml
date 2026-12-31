@@ -1,0 +1,4 @@
+<network-security-config>
+    <!-- Development servers change IP. PhotoServer restricts HTTP to local IPv4 addresses. -->
+    <base-config cleartextTrafficPermitted="true"/>
+</network-security-config>

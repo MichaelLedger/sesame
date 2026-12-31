@@ -78,7 +78,7 @@ function deviceHost(name: string) {
   const host = networkInterfaces()[name]?.find(({ family, internal, address }) =>
     family === 'IPv4' && !internal && /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(address)
   )
-  if (!host) throw Error('No private IPv4 address on ' + name + '. Connect to Wi-Fi or specify the interface with npm run ios:server -- en1.')
+  if (!host) throw Error('No private IPv4 address on ' + name + '. Connect to Wi-Fi or specify the interface with npm run ios:server -- en1 or npm run android:server -- en1.')
   return host.address
 }
 
@@ -97,13 +97,15 @@ export function startServers(port: number, deviceAddress?: string) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const port = Number(process.env.PORT || 8787)
-  const host = process.argv[2] === '--ios' ? deviceHost(process.argv[3] ?? 'en0') : undefined
+  const mobile = process.argv[2] === '--ios' || process.argv[2] === '--android'
+  const host = mobile ? deviceHost(process.argv[3] ?? 'en0') : undefined
   const { web, device } = startServers(port, host)
   const localHost = device ? 'localhost' : '127.0.0.1'
   web.once('listening', () => console.log('Sesame on your Mac at http://' + localHost + ':' + port))
   device?.once('listening', () => {
     console.log('iOS Simulator at http://127.0.0.1:' + port)
-    console.log('Enter this address in Sesame on your iPhone or iPad', 'http://' + host + ':' + port)
+    console.log('Android Emulator at http://10.0.2.2:' + port)
+    console.log('Enter this address in Sesame on your Android device, iPhone or iPad', 'http://' + host + ':' + port)
     console.log('Devices on this network can read the photos. Press Ctrl+C to stop sharing.')
   })
 }
